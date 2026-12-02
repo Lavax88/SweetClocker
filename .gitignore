@@ -12,3 +12,4 @@ bin/
 .sweetclocker_state
 *.zip
 .hallmark/
+.serena/
