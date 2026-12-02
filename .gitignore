@@ -3,6 +3,7 @@ node_modules/
 .vite/
 dist/
 webroot/
+bin/
 
 # Runtime log and temporary state files
 /logs/

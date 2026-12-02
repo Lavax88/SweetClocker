@@ -17,8 +17,7 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@bridge/mock": ["./src/bridge/mock.ts"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src"]

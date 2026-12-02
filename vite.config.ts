@@ -1,17 +1,12 @@
 import { defineConfig } from 'vite';
 import path from 'path';
 
-export default defineConfig(({ command }) => {
-  const isDev = command === 'serve';
-
+export default defineConfig(() => {
   return {
     base: './',
     resolve: {
       alias: {
-        '@': path.resolve(import.meta.dirname, './src'),
-        '@bridge/mock': isDev
-          ? path.resolve(import.meta.dirname, './src/bridge/mock.ts')
-          : path.resolve(import.meta.dirname, './src/bridge/mock-stub.ts')
+        '@': path.resolve(import.meta.dirname, './src')
       }
     },
     css: {

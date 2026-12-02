@@ -1,18 +1,26 @@
 {
   "name": "sweetclocker-webui",
   "private": true,
-  "version": "1.5.1",
+  "version": "1.6.0",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "happy-dom": "^17.4.4",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vitest": "^3.1.1"
+  },
+  "dependencies": {
+    "@m3e/web": "^2.13.7",
+    "lit": "^3.3.3"
   }
 }

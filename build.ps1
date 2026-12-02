@@ -3,38 +3,61 @@ $ErrorActionPreference = "Stop"
 
 Set-Location $PSScriptRoot
 
-Write-Host "==> Building WebUI with TypeScript & Vite..." -ForegroundColor Cyan
-& npm.cmd run build
-
-if (!(Test-Path "webroot\index.html") -or !(Test-Path "webroot\assets")) {
-    Write-Error "webroot build artifacts missing!"
+$cargoBin = Join-Path $env:USERPROFILE ".cargo\bin"
+if ((Test-Path $cargoBin) -and ($env:PATH -notlike "*$cargoBin*")) {
+    $env:PATH = "$cargoBin;$env:PATH"
 }
 
-$moduleProp = Get-Content "module.prop" | Out-String
-if ($moduleProp -match "version=(.+)") {
-    $ver = $matches[1].Trim()
-} else {
-    $ver = "1.5.0"
-}
-$zipName = "SweetClocker-$ver.zip"
-
-Write-Host "==> Packaging $zipName using bsdtar..." -ForegroundColor Cyan
-if (Test-Path $zipName) {
-    Remove-Item $zipName -Force
+if (!(Get-Command zig -ErrorAction SilentlyContinue)) {
+    $wingetPkgs = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
+    if (Test-Path $wingetPkgs) {
+        $zigExe = Get-ChildItem -Path $wingetPkgs -Filter "zig.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($zigExe) {
+            $env:PATH = "$($zigExe.DirectoryName);$env:PATH"
+        }
+    }
 }
 
-& tar.exe -a -c -f $zipName `
-  module.prop `
-  service.sh `
-  post-fs-data.sh `
-  customize.sh `
-  hotinstall.sh `
-  uninstall.sh `
-  sweetspot-apply.sh `
-  telemetry.sh `
-  webroot `
-  changelog.md `
-  update.json
+function Invoke-Checked {
+    param(
+        [Parameter(Mandatory = $true)][string]$Label,
+        [Parameter(Mandatory = $true)][scriptblock]$Command
+    )
+    Write-Host "==> $Label..." -ForegroundColor Cyan
+    & $Command
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Label failed with exit code $LASTEXITCODE"
+    }
+}
 
-Write-Host "==> Flashable module package ready: $zipName" -ForegroundColor Green
-Get-Item $zipName | Select-Object Name, Length, LastWriteTime
+Invoke-Checked "Running Rust unit tests (scctl)" {
+    cargo test --manifest-path native/scctl/Cargo.toml
+}
+
+Invoke-Checked "Cross-compiling native scctl (aarch64-unknown-linux-musl)" {
+    cargo zigbuild --manifest-path native/scctl/Cargo.toml --release --target aarch64-unknown-linux-musl
+}
+
+$scctlBin = "native\scctl\target\aarch64-unknown-linux-musl\release\scctl"
+if (!(Test-Path $scctlBin)) {
+    throw "Expected compiled binary not found at $scctlBin"
+}
+
+New-Item -ItemType Directory -Force -Path "bin\arm64-v8a" | Out-Null
+Copy-Item -Path $scctlBin -Destination "bin\arm64-v8a\scctl" -Force
+
+Invoke-Checked "Running TypeScript typecheck" {
+    npm.cmd run typecheck
+}
+
+Invoke-Checked "Running Vitest suite" {
+    npm.cmd test
+}
+
+Invoke-Checked "Building WebUI with Vite" {
+    npm.cmd run build
+}
+
+Invoke-Checked "Packaging flashable module" {
+    node scripts/package-module.mjs
+}
