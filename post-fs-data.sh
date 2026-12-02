@@ -1,20 +1,19 @@
 #!/system/bin/sh
 MODDIR="${0%/*}"
 [ "$MODDIR" = "$0" ] && MODDIR="."
+case "$MODDIR" in
+    *modules_update*) [ -d "/data/adb/modules/sweetclocker" ] && MODDIR="/data/adb/modules/sweetclocker" ;;
+esac
 
-mkdir -p "$MODDIR/logs" 2>/dev/null
-
+SCCTL="$MODDIR/bin/arm64-v8a/scctl"
 LOG_FILE="/data/local/tmp/sweetclocker.log"
-STATE_FILE="/data/local/tmp/.sweetclocker_state"
 
-# Truncate/rotate the log file for fresh boot and reset state
 : > "$LOG_FILE" 2>/dev/null || touch "$LOG_FILE" 2>/dev/null
 chmod 666 "$LOG_FILE" 2>/dev/null
-rm -f "$STATE_FILE" 2>/dev/null
+rm -f "/data/local/tmp/.sweetclocker_state" 2>/dev/null
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] post-fs-data.sh: boot start, log truncated" >> "$LOG_FILE"
 
-TS=$(date +"%Y-%m-%d %H:%M:%S")
-echo "[$TS] post-fs-data.sh: boot start, log truncated" >> "$LOG_FILE"
-
-if [ -f "$MODDIR/sweetspot-apply.sh" ]; then
-    sh "$MODDIR/sweetspot-apply.sh" --init
+if [ -f "$SCCTL" ]; then
+    chmod 755 "$SCCTL" 2>/dev/null
+    exec "$SCCTL" init
 fi

@@ -1,65 +1,46 @@
 #!/system/bin/sh
-# SweetClocker Hot Install Script
-# Executed immediately upon installation in KernelSU / APatch / Magisk without reboot
-
 MODDIR="${0%/*}"
 [ "$MODDIR" = "$0" ] && MODDIR="."
-
-# Redirect away from transient staging directories (e.g. /data/adb/modules_update)
 case "$MODDIR" in
-    *modules_update*)
-        if [ -d "/data/adb/modules/sweetclocker" ]; then
-            MODDIR="/data/adb/modules/sweetclocker"
-        fi
-        ;;
+    *modules_update*) [ -d "/data/adb/modules/sweetclocker" ] && MODDIR="/data/adb/modules/sweetclocker" ;;
 esac
+[ ! -f "$MODDIR/bin/arm64-v8a/scctl" ] && [ -f "/data/adb/modules/sweetclocker/bin/arm64-v8a/scctl" ] && MODDIR="/data/adb/modules/sweetclocker"
 
-if [ ! -f "$MODDIR/sweetspot-apply.sh" ] && [ -f "/data/adb/modules/sweetclocker/sweetspot-apply.sh" ]; then
-    MODDIR="/data/adb/modules/sweetclocker"
-fi
+SCCTL="$MODDIR/bin/arm64-v8a/scctl"
+PID_FILE="/dev/.sweetclocker_service.pid"
 
-LOG_FILE="/data/local/tmp/sweetclocker.log"
-
-log_msg() {
-    if [ ! -f "$LOG_FILE" ]; then
-        touch "$LOG_FILE" 2>/dev/null
-        chmod 666 "$LOG_FILE" 2>/dev/null
+if [ -f "$PID_FILE" ]; then
+    old_pid=$(cat "$PID_FILE" 2>/dev/null)
+    if [ -n "$old_pid" ] && [ "$old_pid" != "$$" ] && kill -0 "$old_pid" 2>/dev/null; then
+        case "$(tr '\0' ' ' < "/proc/$old_pid/cmdline" 2>/dev/null)" in
+            *scctl*|*service.sh*)
+                kill -TERM "$old_pid" 2>/dev/null
+                i=0
+                while [ "$i" -lt 20 ] && kill -0 "$old_pid" 2>/dev/null; do
+                    sleep 0.1
+                    i=$((i + 1))
+                done
+                kill -0 "$old_pid" 2>/dev/null && kill -KILL "$old_pid" 2>/dev/null
+                ;;
+        esac
     fi
-    TS=$(date +"%Y-%m-%d %H:%M:%S")
-    echo "[$TS] $*" >> "$LOG_FILE"
-}
+    rm -f "$PID_FILE" 2>/dev/null
+else
+    pkill -f "scctl daemon" 2>/dev/null
+    pkill -f "sweetclocker/service.sh" 2>/dev/null
+    sleep 0.3
+fi
+pkill -f "scctl telemetry" 2>/dev/null
 
-LOCK_FILE="/dev/.sweetclocker_hotinstall.lock"
+[ -f "$MODDIR/system.prop" ] && command -v resetprop >/dev/null 2>&1 && resetprop --file "$MODDIR/system.prop" 2>/dev/null
 
-# Prevent duplicate or concurrent rapid hot-installs within 5 seconds
-if [ -f "$LOCK_FILE" ]; then
-    lock_ts=$(cat "$LOCK_FILE" 2>/dev/null)
-    now=$(date +%s)
-    if [ -n "$lock_ts" ] && [ $((now - lock_ts)) -lt 5 ]; then
-        log_msg "hotinstall.sh: Hot-install already executed <5s ago, skipping duplicate trigger."
-        exit 0
+if [ -f "$SCCTL" ]; then
+    chmod 755 "$SCCTL" "$MODDIR/service.sh" 2>/dev/null
+    "$SCCTL" init
+    if command -v setsid >/dev/null 2>&1; then
+        setsid "$SCCTL" daemon </dev/null >/dev/null 2>&1 &
+    else
+        nohup "$SCCTL" daemon </dev/null >/dev/null 2>&1 &
     fi
 fi
-date +%s > "$LOCK_FILE" 2>/dev/null
-
-log_msg "hotinstall.sh: module hot-installed, reloading runtime..."
-
-# Terminate any previously running SweetClocker background monitoring loops
-pkill -f "sweetspot-apply.sh" 2>/dev/null
-pkill -f "service.sh" 2>/dev/null
-sleep 0.5
-
-# Re-apply sweetspot frequency caps and locks
-if [ -f "$MODDIR/sweetspot-apply.sh" ]; then
-    chmod 755 "$MODDIR/sweetspot-apply.sh" "$MODDIR/service.sh" "$MODDIR/telemetry.sh" 2>/dev/null
-    sh "$MODDIR/sweetspot-apply.sh" --init
-fi
-
-# Spawn fresh background service.sh in the background
-if [ -f "$MODDIR/service.sh" ]; then
-    nohup sh "$MODDIR/service.sh" >/dev/null 2>&1 &
-    log_msg "hotinstall.sh: service.sh spawned in background (PID $!)"
-fi
-
-log_msg "hotinstall.sh: hot install completed successfully without reboot"
 echo "- SweetClocker hot-installed: background service reloaded without reboot!"
