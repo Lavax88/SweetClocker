@@ -2,11 +2,23 @@
 
 ## v1.7.0 (versionCode 127)
 
+**New Features & Enhancements**
 * **Material 3 Expressive WebUI Redesign**: Migrated the WebUI to Light-DOM Lit custom elements powered by `@m3e/web`, featuring unified app bar and bottom navigation bar, live finger-tracking tab swiping, segmented cards, Speed-Dial FABs, and dynamic Monet theming (`system_accent1_500`).
 * **Native Rust Core (`scctl`)**: Replaced legacy shell scripts with a static `aarch64-unknown-linux-musl` Rust control-plane binary handling hardware init, VFS bind-mount locking, oneshot telemetry, drift-check daemonization, atomic config/defaults persistence, and system properties.
 * **DeviceGateway & Test Suites**: Introduced the `DeviceGateway` (`KsuGateway` / `MemoryGateway`) and `SysRoot` abstractions with Vitest + happy-dom UI/unit tests (53 tests) and Rust fixture tests (7 tests).
-* **PowerHAL & Governor Preservation**: Dynamically sanitize `/vendor/etc/powerhint.json` when switching away from `walt` and preserve stock CPU governors on boot when no custom governor is configured.
-* **Tuning, Modal & Navigation Fixes**: Fixed ReSukiSU telemetry polling deadlock, overlay `popstate` bounce-back to Tuning Hub, modal layout/navbar shift, System Props virtual list Lit DOM corruption, and persistent GPU acknowledgement state.
+* **PowerHAL Sanitization**: Dynamically sanitize `/vendor/etc/powerhint.json` when switching away from `walt` and restore stock hints when switching back.
+* **Live Usage & Telemetry**: Added real-time CPU/GPU usage percentages aligned with governor info, and updated Credits with `matraic (@m3e/web)`.
+
+**Bug Fixes & Stability Improvements**
+* **Tuning Overlay `popstate` Bounce-Back**: Unified `popstate` handling in `OverlayCoordinator` so closing dialogs, bottom sheets, or pickers never kicks the user back to the Tuning Hub, while hardware Back closes the top overlay first.
+* **Modal Layout & Navbar Shift**: Removed `.app-layout` `filter` blur and applied `overflow: clip` on `html, body` and `.app-layout` so bottom sheets and dialogs overlay in the Top Layer without shifting the UI or navigation bar.
+* **System Props Virtual List & Buttons**: Moved the loading skeleton outside `#props-list-container` so `VirtualPropList` no longer destroys Lit `ChildPart` markers, restoring Add, Import, Export, Reset, and Edit sheet controls, and fixed double file-picker triggering.
+* **GPU Acknowledgement Persistence**: Persisted the GPU "I know what I am doing" checkbox in `localStorage` so GPU controls stay unlocked across subview reopens.
+* **Preferences Card Segmentation**: Added vertical spacing between Preferences cards and increased segmented item separation in Author & Credits.
+* **ReSukiSU Telemetry Deadlock**: Switched to oneshot `scctl telemetry` polling instead of `ksu.spawn --stream` to prevent WebUI deadlocks on ReSukiSU.
+* **Boot Governor Preservation**: Prevented `scctl` from VFS-locking `scaling_governor` on boot when no custom governor is configured.
+* **Swipe Gestures & Tab State**: Fixed consecutive tab swipes and release jumps in `@m3e/web/gestures/pan`, and reset tuning subviews/app bar titles when switching tabs.
+* **UI Polish & Icons**: Fixed mobile navbar overflow, full-width `m3e-form-field` inputs, snackbar positioning above the navbar, log viewer height, and updated the Logs FAB icon to `+`.
 
 ## v1.6.0 (versionCode 126)
 
