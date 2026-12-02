@@ -6,12 +6,15 @@ import type {
   TelemetrySnapshot
 } from './types';
 
-interface ProcCpuTimes {
+export interface ProcCpuTimes {
   active: number;
   total: number;
 }
 
-const prevCpuTimes: Record<string, ProcCpuTimes> = {};
+export interface ParsedTelemetryResult {
+  snapshot: TelemetrySnapshot;
+  nextCpuTimes: Record<string, ProcCpuTimes>;
+}
 
 export function formatGpuFreq(valStr: string | number): number {
   const val = typeof valStr === 'number' ? valStr : parseInt(valStr, 10) || 0;
@@ -24,7 +27,10 @@ export function formatGpuFreq(valStr: string | number): number {
   return val;
 }
 
-export function parseTelemetryOutput(rawOutput: string): TelemetrySnapshot | null {
+export function parseTelemetryOutput(
+  rawOutput: string,
+  prevCpuTimes: Readonly<Record<string, ProcCpuTimes>> = {}
+): ParsedTelemetryResult | null {
   if (!rawOutput || typeof rawOutput !== 'string') return null;
 
   const sections = rawOutput.trim().split('---');
@@ -41,7 +47,6 @@ export function parseTelemetryOutput(rawOutput: string): TelemetrySnapshot | nul
   const serviceRunning = rawStatus[0] === '1';
   const bypassActive = rawStatus[1] === '1';
 
-  // 1. Parse thermal zones into a map
   const thermalMap: Record<string, number> = {};
   for (const line of rawThermals) {
     const parts = line.split('|');
@@ -74,19 +79,17 @@ export function parseTelemetryOutput(rawOutput: string): TelemetrySnapshot | nul
         if (indexAfter < type.length) {
           const nextChar = type.charAt(indexAfter);
           if (nextChar >= '0' && nextChar <= '9') {
-            continue; // Skip cpu-10, cpu-11, etc.
+            continue;
           }
         }
         matched = true;
       }
 
-      // Pattern: apc0-cpu0
       if (type.includes('apc0-cpu')) {
         const numPart = type.split('apc0-cpu')[1];
         if (numPart && parseInt(numPart, 10) === coreId) matched = true;
       }
 
-      // Pattern: apc1-cpu
       if (type.includes('apc1-cpu')) {
         const numPart = type.split('apc1-cpu')[1];
         if (numPart && parseInt(numPart, 10) + 3 === coreId) matched = true;
@@ -130,7 +133,6 @@ export function parseTelemetryOutput(rawOutput: string): TelemetrySnapshot | nul
     return 0;
   }
 
-  // 2. Parse CPU Cores
   const parsedCores: CoreStats[] = rawCoreParams.map((line) => {
     const parts = line.split('|');
     const id = parseInt(parts[0] ?? '0', 10);
@@ -151,7 +153,7 @@ export function parseTelemetryOutput(rawOutput: string): TelemetrySnapshot | nul
     };
   });
 
-  // 3. Parse /proc/stat deltas for usage
+  const nextCpuTimes: Record<string, ProcCpuTimes> = { ...prevCpuTimes };
   let usageSum = 0;
   let usageCount = 0;
 
@@ -195,10 +197,9 @@ export function parseTelemetryOutput(rawOutput: string): TelemetrySnapshot | nul
       }
     }
 
-    prevCpuTimes[cpuName] = { active: activeTime, total: totalTime };
+    nextCpuTimes[cpuName] = { active: activeTime, total: totalTime };
   }
 
-  // 4. Parse GPU
   const parsedAvailGovs = rawGpu[6]
     ? rawGpu[6].split(/\s+/).filter((g) => g.length > 0)
     : [];
@@ -232,7 +233,6 @@ export function parseTelemetryOutput(rawOutput: string): TelemetrySnapshot | nul
     temp: getGpuTemp()
   };
 
-  // 5. Parse Clusters Scaling Data
   const clustersData: Record<string, ClusterPolicyData> = {};
   if (sections[5]) {
     const rawClusters = sections[5].trim().split('\n');
@@ -285,11 +285,14 @@ export function parseTelemetryOutput(rawOutput: string): TelemetrySnapshot | nul
   const totalLoad = usageCount > 0 ? Math.round(usageSum / usageCount) : 0;
 
   return {
-    cores: parsedCores,
-    totalLoad,
-    serviceRunning,
-    bypassActive,
-    gpu: gpuStats,
-    clusters: clustersData
+    snapshot: {
+      cores: parsedCores,
+      totalLoad,
+      serviceRunning,
+      bypassActive,
+      gpu: gpuStats,
+      clusters: clustersData
+    },
+    nextCpuTimes
   };
 }

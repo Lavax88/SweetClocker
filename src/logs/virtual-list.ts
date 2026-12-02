@@ -13,15 +13,31 @@ export class VirtualLogList {
   private allEntries: LogEntry[] = [];
   private filteredEntries: LogEntry[] = [];
   private searchTerm = '';
-
   private spacer: HTMLDivElement;
   private content: HTMLDivElement;
   private isTicking = false;
+  private lastStartIndex = -1;
+  private lastEndIndex = -1;
+  private readonly rowGap = 3;
+
+  private get stride(): number {
+    return this.itemHeight + this.rowGap;
+  }
+
+  private handleScroll = (): void => {
+    if (!this.isTicking) {
+      this.isTicking = true;
+      requestAnimationFrame(() => {
+        this.render(false);
+        this.isTicking = false;
+      });
+    }
+  };
 
   constructor(options: VirtualListOptions) {
     this.container = options.container;
     this.itemHeight = options.itemHeight ?? 22;
-    this.overscan = options.overscan ?? 8;
+    this.overscan = options.overscan ?? 12;
 
     this.container.innerHTML = '';
     this.container.style.position = 'relative';
@@ -41,15 +57,7 @@ export class VirtualLogList {
     this.container.appendChild(this.spacer);
     this.container.appendChild(this.content);
 
-    this.container.addEventListener('scroll', () => {
-      if (!this.isTicking) {
-        this.isTicking = true;
-        requestAnimationFrame(() => {
-          this.render();
-          this.isTicking = false;
-        });
-      }
-    });
+    this.container.addEventListener('scroll', this.handleScroll, { passive: true });
   }
 
   public setEntries(entries: LogEntry[], autoScrollBottom = false): void {
@@ -65,10 +73,26 @@ export class VirtualLogList {
     this.applyFilter();
   }
 
+  public getFilteredCount(): number {
+    return this.filteredEntries.length;
+  }
+
+  public getVisibleRange(): { start: number; end: number } {
+    return {
+      start: Math.max(0, this.lastStartIndex),
+      end: Math.max(0, this.lastEndIndex)
+    };
+  }
+
   public scrollToBottom(): void {
     requestAnimationFrame(() => {
       this.container.scrollTop = this.container.scrollHeight;
+      this.render(true);
     });
+  }
+
+  public destroy(): void {
+    this.container.removeEventListener('scroll', this.handleScroll);
   }
 
   private applyFilter(): void {
@@ -80,36 +104,55 @@ export class VirtualLogList {
       );
     }
 
-    const totalHeight = this.filteredEntries.length * this.itemHeight;
+    this.lastStartIndex = -1;
+    this.lastEndIndex = -1;
+
+    const totalHeight =
+      this.filteredEntries.length > 0 ? this.filteredEntries.length * this.stride - this.rowGap : 0;
     this.spacer.style.height = `${totalHeight}px`;
-    this.render();
+
+    this.render(true);
   }
 
-  private render(): void {
+  public render(force = false): void {
     const total = this.filteredEntries.length;
     if (total === 0) {
+      this.lastStartIndex = 0;
+      this.lastEndIndex = 0;
       this.content.style.transform = 'translateY(0px)';
-      this.content.innerHTML = '<div class="log-line-info" style="padding: 12px;">No matching log lines.</div>';
+      this.content.innerHTML = '<div class="log-line log-line-info">No matching log lines.</div>';
       return;
     }
 
     const scrollTop = this.container.scrollTop;
     const clientHeight = this.container.clientHeight || 400;
 
-    let startIndex = Math.max(0, Math.floor(scrollTop / this.itemHeight) - this.overscan);
-    let endIndex = Math.min(total, Math.ceil((scrollTop + clientHeight) / this.itemHeight) + this.overscan);
+    const rawStart = Math.floor(scrollTop / this.stride);
+    const rawEnd = Math.ceil((scrollTop + clientHeight) / this.stride);
+    const startIndex = Math.max(0, rawStart - this.overscan);
+    const endIndex = Math.min(total, Math.max(startIndex, rawEnd + this.overscan));
 
-    if (endIndex < startIndex) endIndex = startIndex;
+    if (
+      !force &&
+      this.lastStartIndex >= 0 &&
+      rawStart >= this.lastStartIndex &&
+      rawEnd <= this.lastEndIndex
+    ) {
+      return;
+    }
 
-    const visibleItems = this.filteredEntries.slice(startIndex, endIndex);
-    const offsetY = startIndex * this.itemHeight;
+    this.lastStartIndex = startIndex;
+    this.lastEndIndex = endIndex;
 
+    const offsetY = startIndex * this.stride;
     this.content.style.transform = `translateY(${offsetY}px)`;
 
-    const html = visibleItems
-      .map((entry) => `<div class="log-line-${entry.level}">${entry.highlightedHtml}</div>`)
+    const visible = this.filteredEntries.slice(startIndex, endIndex);
+    this.content.innerHTML = visible
+      .map(
+        (entry) =>
+          `<div class="log-line log-line-${entry.level}" style="min-height: ${this.itemHeight}px;">${entry.highlightedHtml}</div>`
+      )
       .join('');
-
-    this.content.innerHTML = html;
   }
 }
