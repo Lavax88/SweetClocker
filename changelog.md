@@ -1,5 +1,13 @@
 # SweetClocker Changelog
 
+## v1.7.0 (versionCode 127)
+
+* **Material 3 Expressive WebUI Redesign**: Migrated the WebUI to Light-DOM Lit custom elements powered by `@m3e/web`, featuring unified app bar and bottom navigation bar, live finger-tracking tab swiping, segmented cards, Speed-Dial FABs, and dynamic Monet theming (`system_accent1_500`).
+* **Native Rust Core (`scctl`)**: Replaced legacy shell scripts with a static `aarch64-unknown-linux-musl` Rust control-plane binary handling hardware init, VFS bind-mount locking, oneshot telemetry, drift-check daemonization, atomic config/defaults persistence, and system properties.
+* **DeviceGateway & Test Suites**: Introduced the `DeviceGateway` (`KsuGateway` / `MemoryGateway`) and `SysRoot` abstractions with Vitest + happy-dom UI/unit tests (53 tests) and Rust fixture tests (7 tests).
+* **PowerHAL & Governor Preservation**: Dynamically sanitize `/vendor/etc/powerhint.json` when switching away from `walt` and preserve stock CPU governors on boot when no custom governor is configured.
+* **Tuning, Modal & Navigation Fixes**: Fixed ReSukiSU telemetry polling deadlock, overlay `popstate` bounce-back to Tuning Hub, modal layout/navbar shift, System Props virtual list Lit DOM corruption, and persistent GPU acknowledgement state.
+
 ## v1.6.0 (versionCode 126)
 
 **New Features & Enhancements**
