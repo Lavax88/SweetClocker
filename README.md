@@ -22,8 +22,9 @@
 - **I/O Scheduler Management**: Configure storage block device I/O schedulers (`/sys/block/*`) with boot persistence, automatic factory defaults protection, and Material 3 picker dialogs.
 - **Dynamic TCP Congestion Control**: Dynamically discover and select kernel-supported TCP congestion algorithms (BBR, CUBIC, Reno, Westwood, etc.) with boot persistence, automatic defaults protection, and runtime drift compensation.
 - **One-Tap Sweetclock Reset**: Quickly revert back to predefined efficiency sweet spots with a single tap of the floating action button.
-- **Daemon-Lock VFS Protection**: Applies VFS bind-mount locks on real `/sys` node paths for both CPU and GPU to prevent thermal daemons and PowerHAL from overriding settings, while allowing third-party monitoring apps (CPU-Z, DevCheck) to accurately read modified clocks.
-- **Material 3 Expressive WebUI**: Embedded dashboard featuring Snapdragon design aesthetics, dynamic Monet color sync, category subviews, interactive M3 bottom sheets, and glassmorphic styling.
+- **Daemon-Lock VFS Protection (`scctl`)**: Powered by a static `aarch64` Rust control-plane binary (`scctl`) that applies VFS bind-mount locks on real `/sys` node paths for both CPU and GPU, sanitizes PowerHAL hints when switching away from `walt`, and preserves stock governors on boot.
+- **System Properties Manager**: Runtime (`resetprop`) and early-boot (`system.prop`) property editor with 120 FPS virtualized scrolling, category filtering, `.prop` import/export, and factory default tracking.
+- **Material 3 Expressive WebUI**: Built with Light-DOM Lit custom elements and `@m3e/web` components, featuring dynamic Monet color sync, finger-tracking tab swiping, segmented cards, Speed-Dial FABs, and interactive M3 bottom sheets.
 - **Real-Time Telemetry & Logs**: Track live per-core CPU frequencies, GPU load/thermals, and system logs with automatic 24-hour log rotation.
 
 ---
@@ -52,11 +53,13 @@ Discovered and benchmarked by **[iRedDragonICY](https://github.com/iRedDragonICY
 
 ## Building from Source
 
-The WebUI is written in strict TypeScript and bundled with Vite (no UI framework).
+The WebUI is written in strict TypeScript using **Lit** and **`@m3e/web`** and bundled with Vite, backed by the native Rust `scctl` control-plane binary (`native/scctl/`).
 
 ### Prerequisites
-- Node.js 20+ / 22 LTS
-- `npm` and `zip` (or `bsdtar` on Windows)
+- Node.js 20+ / 22+ and `npm`
+- Rust toolchain (`rustup target add aarch64-unknown-linux-musl`)
+- Zig (`0.13+`) and `cargo-zigbuild` (for cross-compiling `scctl` to `aarch64-unknown-linux-musl`)
+- `zip` (or `bsdtar` / PowerShell on Windows)
 
 ### Build Commands
 ```bash
@@ -66,13 +69,17 @@ npm ci
 # Run local development server with mock telemetry
 npm run dev
 
-# Run strict TypeScript typecheck
+# Run strict TypeScript typecheck & Vitest suite
 npm run typecheck
+npm test
+
+# Run Rust scctl unit & fixture tests
+cargo test --manifest-path native/scctl/Cargo.toml
 
 # Build WebUI production bundle to webroot/
 npm run build
 
-# Package flashable module zip (SweetClocker-<version>.zip)
+# Full test, cross-compile, and package flashable module zip (SweetClocker-<version>.zip)
 # On Linux / macOS / WSL:
 ./build.sh
 
@@ -98,9 +105,10 @@ SweetClocker builds upon foundational tools, research, and design systems from t
 - **[KernelSU](https://github.com/tiann/KernelSU) & [KernelSU Next](https://github.com/rifsxd/KernelSU-Next)** — Kernel-based root solution, module packaging system, and internal WebUI bridge APIs.
 - **[APatch](https://github.com/bmax121/APatch) & [Magisk](https://github.com/topjohnwu/Magisk)** — Root environments, installer frameworks, and module compatibility standards.
 - **[MMRL](https://github.com/DerGoogler/MMRL)** — Modern Android root module manager and WebUI host.
+- **[matraic (@m3e/web)](https://github.com/matraic/m3e)** — Material 3 Expressive Web Components powering the redesigned WebUI.
 - **Google Material Design 3** — Expressive Material You tokens, Monet dynamic color extraction principles, and component design patterns.
 - **Outfit & Inter Typefaces** — Typography designed by Outfit Type Foundry and Rasmus Andersson, bundled offline under SIL Open Font License.
-- **Vite & TypeScript** — Frontend tooling and compiler toolchain powering frameworkless WebUI performance.
+- **Rust, Lit, Vite & TypeScript** — Native `scctl` control plane and WebUI toolchain.
 
 ---
 
