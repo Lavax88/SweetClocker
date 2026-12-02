@@ -1,3 +1,7 @@
+import type { M3eDialogElement } from '@m3e/web/dialog';
+import type { M3eButtonElement } from '@m3e/web/button';
+import { overlayCoordinator } from '../overlayCoordinator';
+
 export interface ConfirmDialogOptions {
   title: string;
   message: string;
@@ -7,59 +11,59 @@ export interface ConfirmDialogOptions {
 }
 
 let activeResolver: ((confirmed: boolean) => void) | null = null;
-let isInitialized = false;
+let releaseOverlay: (() => void) | null = null;
+let boundDialog: M3eDialogElement | null = null;
 
-export function showConfirmDialog(options: ConfirmDialogOptions): Promise<boolean> {
-  return new Promise((resolve) => {
-    initConfirmDialog();
-
-    const backdrop = document.getElementById('m3-confirm-dialog-backdrop');
-    const titleEl = document.getElementById('m3-confirm-dialog-title');
-    const messageEl = document.getElementById('m3-confirm-dialog-message');
-    const confirmBtn = document.getElementById('m3-confirm-dialog-confirm-btn');
-    const cancelBtn = document.getElementById('m3-confirm-dialog-cancel-btn');
-
-    if (!backdrop || !titleEl || !messageEl || !confirmBtn || !cancelBtn) {
-      resolve(window.confirm(`${options.title}\n\n${options.message}`));
-      return;
-    }
-
-    titleEl.innerText = options.title;
-    messageEl.innerText = options.message;
-    confirmBtn.innerText = options.confirmLabel || 'Confirm';
-    cancelBtn.innerText = options.cancelLabel || 'Cancel';
-
-    if (options.isDanger) {
-      confirmBtn.className = 'm3e-btn m3e-btn-danger';
-    } else {
-      confirmBtn.className = 'm3e-btn m3e-btn-primary';
-    }
-
-    activeResolver = resolve;
-    backdrop.style.display = 'flex';
-  });
-}
-
-export function initConfirmDialog(): void {
-  if (isInitialized) return;
-  isInitialized = true;
-
-  const backdrop = document.getElementById('m3-confirm-dialog-backdrop');
-  const confirmBtn = document.getElementById('m3-confirm-dialog-confirm-btn');
-  const cancelBtn = document.getElementById('m3-confirm-dialog-cancel-btn');
-
-  const closeDialog = (result: boolean) => {
-    if (backdrop) backdrop.style.display = 'none';
+function ensureBound(dialog: M3eDialogElement): void {
+  if (boundDialog === dialog) return;
+  boundDialog = dialog;
+  dialog.addEventListener('closed', () => {
+    const release = releaseOverlay;
+    releaseOverlay = null;
+    if (release) release();
     if (activeResolver) {
       const resolver = activeResolver;
       activeResolver = null;
-      resolver(result);
+      resolver(dialog.returnValue === 'confirm');
     }
-  };
+  });
+}
 
-  confirmBtn?.addEventListener('click', () => closeDialog(true));
-  cancelBtn?.addEventListener('click', () => closeDialog(false));
-  backdrop?.addEventListener('click', (e) => {
-    if (e.target === backdrop) closeDialog(false);
+export function showConfirmDialog(options: ConfirmDialogOptions): Promise<boolean> {
+  return new Promise((resolve) => {
+    const dialog = document.getElementById('m3-confirm-dialog') as M3eDialogElement | null;
+    const titleEl = document.getElementById('m3-confirm-dialog-title');
+    const messageEl = document.getElementById('m3-confirm-dialog-message');
+    const confirmBtn = document.getElementById(
+      'm3-confirm-dialog-confirm-btn'
+    ) as M3eButtonElement | null;
+    const cancelBtn = document.getElementById(
+      'm3-confirm-dialog-cancel-btn'
+    ) as M3eButtonElement | null;
+
+    if (!dialog || !titleEl || !messageEl || !confirmBtn || !cancelBtn) {
+      resolve(typeof window !== 'undefined' && typeof window.confirm === 'function'
+        ? window.confirm(`${options.title}\n\n${options.message}`)
+        : false);
+      return;
+    }
+
+    ensureBound(dialog);
+
+    titleEl.textContent = options.title;
+    messageEl.textContent = options.message;
+    const confirmAction = confirmBtn.querySelector<HTMLElement>('m3e-dialog-action');
+    if (confirmAction) confirmAction.textContent = options.confirmLabel || 'Confirm';
+    const cancelAction = cancelBtn.querySelector<HTMLElement>('m3e-dialog-action');
+    if (cancelAction) cancelAction.textContent = options.cancelLabel || 'Cancel';
+
+    confirmBtn.classList.toggle('danger-filled-btn', Boolean(options.isDanger));
+
+    activeResolver = resolve;
+    releaseOverlay = overlayCoordinator.push('confirm-dialog', () => {
+      releaseOverlay = null;
+      if (dialog.open) dialog.hide('cancel');
+    });
+    dialog.show();
   });
 }
