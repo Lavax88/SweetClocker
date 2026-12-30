@@ -133,11 +133,52 @@ export class ScAppShell extends LitElement {
     applySheet('m3e-app-bar', appBarInsetSheet);
   }
 
+  private async revealApp(): Promise<void> {
+    try {
+      const themeEl = document.getElementById('app-theme') as (HTMLElement & {
+        updateComplete?: Promise<unknown>;
+      }) | null;
+
+      await Promise.all([
+        themeEl?.updateComplete ?? Promise.resolve(),
+        this.updateComplete
+      ]);
+
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        await Promise.race([
+          document.fonts.ready,
+          new Promise<void>((resolve) => setTimeout(resolve, 150))
+        ]);
+      }
+
+      if (typeof requestAnimationFrame === 'function') {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      }
+    } catch (err) {
+      console.warn('Initial render settle failed:', err);
+    } finally {
+      document.documentElement.classList.add('app-ready');
+    }
+  }
+
   private async bootstrap(): Promise<void> {
-    await initTheme();
+    // initTheme() applies stored theme settings synchronously before awaiting Monet lookup.
+    const themePromise = initTheme();
+
+    // Attach navigation listeners & nav-item shadow styles immediately before revealing UI.
+    this.destroyNav = initNavigation((target) => this.selectTab(target));
+    syncNavigationState(this.activeTab);
+    this.enhanceShadows();
+
+    await this.revealApp();
+
+    this.syncTelemetryStream(this.activeTab);
 
     try {
-      const meta = await getDeviceGateway().getDeviceMetadata();
+      const [, meta] = await Promise.all([
+        themePromise,
+        getDeviceGateway().getDeviceMetadata()
+      ]);
       if (meta.model) {
         appState.set('deviceModel', meta.model);
       }
@@ -148,10 +189,6 @@ export class ScAppShell extends LitElement {
     } catch (err) {
       console.warn('Failed to query device metadata:', err);
     }
-
-    this.destroyNav = initNavigation((target) => this.selectTab(target));
-    syncNavigationState(this.activeTab);
-    this.syncTelemetryStream(this.activeTab);
   }
 
   private syncTelemetryStream(tab: AppTab): void {
