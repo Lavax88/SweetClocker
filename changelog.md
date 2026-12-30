@@ -1,5 +1,13 @@
 # SweetClocker Changelog
 
+## v1.7.1 (versionCode 128)
+
+**Bug Fixes & Improvements**
+* **Smoother App Startup**: Fixed the brief glitch when opening SweetClocker where unstyled layout elements and icon names would flash on screen before everything finished loading.
+* **Instant Theme Matching**: The app now matches your saved light or dark theme right away on launch, with a subtle loading spinner if startup takes a moment.
+* **Faster Navigation Setup**: Bottom navigation tabs now finish setting up right as the screen opens instead of waiting for background checks.
+* **Updated Libraries**: Updated internal components and build tools to their latest versions for better stability and compatibility.
+
 ## v1.7.0 (versionCode 127)
 
 **New Features & Enhancements**
