@@ -8,13 +8,153 @@
   <meta name="theme-color" id="meta-theme-color" content="#0b0811">
   <title>SweetClocker Dashboard</title>
 
-  <!-- External Manager Insets -->
-  <link rel="stylesheet" href="https://mui.kernelsu.org/internal/insets.css">
+  <!-- Apply saved theme class & palette surface before first paint to prevent FOUC -->
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('sweetclocker_theme_settings_v3');
+        var s = raw ? JSON.parse(raw) : {};
+        var mode = s.mode === 'amoled' ? 'dark' : (s.mode || 'auto');
+        var sysDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
+        var isLight = mode === 'light' || (mode === 'auto' && !sysDark);
+        var root = document.documentElement;
+        root.classList.add(isLight ? 'theme-light' : 'theme-dark', isLight ? 'light-mode' : 'dark-mode');
+        if (s.font === 'system') root.classList.add('system-font');
+        var reduce = Boolean(s.reduceEffects) ||
+          (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+          (window.matchMedia && window.matchMedia('(prefers-reduced-transparency: reduce)').matches);
+        if (reduce) root.classList.add('reduce-effects');
+        var meta = document.getElementById('meta-theme-color');
+        if (meta) meta.setAttribute('content', isLight ? '#fdf8fd' : '#0b0811');
+        window.__SC_BOOT_THEME__ = {
+          color: typeof s.seedColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.seedColor) ? s.seedColor : '#6750A4',
+          scheme: isLight ? 'light' : (mode === 'auto' ? 'auto' : 'dark'),
+          variant: typeof s.variant === 'string' ? s.variant : 'tonal-spot',
+          contrast: typeof s.contrast === 'string' ? s.contrast : 'standard',
+          motion: reduce ? 'standard' : 'expressive'
+        };
+      } catch (_) {}
+    })();
+  </script>
+
+  <!-- Critical inline styles: prevent unstyled custom elements, light-DOM dialogs, and raw icon ligatures -->
+  <style>
+    html {
+      color-scheme: dark light;
+      background-color: #0b0811;
+      color: #e6e0f0;
+    }
+    @media (prefers-color-scheme: light) {
+      html:not(.theme-dark) {
+        background-color: #fdf8fd;
+        color: #1d1b20;
+      }
+    }
+    html.theme-light {
+      background-color: #fdf8fd;
+      color: #1d1b20;
+    }
+    html.theme-dark {
+      background-color: #0b0811;
+      color: #e6e0f0;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+    }
+    m3e-dialog:not(:defined),
+    m3e-bottom-sheet:not(:defined),
+    m3e-fab-menu:not(:defined),
+    m3e-snackbar:not(:defined) {
+      display: none !important;
+    }
+    m3e-theme:not(:defined),
+    sc-app-shell:not(:defined),
+    m3e-app-bar:not(:defined),
+    m3e-nav-bar:not(:defined),
+    m3e-slide:not(:defined),
+    m3e-card:not(:defined),
+    m3e-icon:not(:defined) {
+      visibility: hidden;
+    }
+    html:not(.app-ready) #app-theme {
+      opacity: 0;
+      visibility: hidden;
+    }
+    html.app-ready #app-theme {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 160ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    html.reduce-effects.app-ready #app-theme {
+      transition: none;
+    }
+    #sc-boot-loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 9999;
+      animation: sc-boot-fade-in 120ms ease 180ms forwards;
+    }
+    #sc-boot-loader::after {
+      content: '';
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 3px solid rgba(208, 188, 255, 0.2);
+      border-top-color: #d0bcff;
+      animation: sc-boot-spin 700ms linear infinite;
+    }
+    html.theme-light #sc-boot-loader::after {
+      border-color: rgba(103, 80, 164, 0.18);
+      border-top-color: #6750a4;
+    }
+    html.app-ready #sc-boot-loader {
+      display: none;
+    }
+    @keyframes sc-boot-fade-in {
+      to { opacity: 1; }
+    }
+    @keyframes sc-boot-spin {
+      to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #sc-boot-loader,
+      #sc-boot-loader::after {
+        animation: none;
+      }
+      html.app-ready #app-theme {
+        transition: none;
+      }
+    }
+  </style>
+
+  <!-- External Manager Insets (non-blocking so slow/offline environments cannot stall first paint) -->
+  <link rel="stylesheet" href="https://mui.kernelsu.org/internal/insets.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://mui.kernelsu.org/internal/insets.css"></noscript>
 </head>
 <body>
+  <div id="sc-boot-loader" aria-hidden="true"></div>
   <m3e-theme id="app-theme" color="#6750A4" scheme="auto" variant="tonal-spot" contrast="standard" motion="expressive">
     <sc-app-shell></sc-app-shell>
   </m3e-theme>
+  <script>
+    (function () {
+      var t = window.__SC_BOOT_THEME__;
+      var el = document.getElementById('app-theme');
+      if (t && el) {
+        el.setAttribute('color', t.color);
+        el.setAttribute('scheme', t.scheme);
+        el.setAttribute('variant', t.variant);
+        el.setAttribute('contrast', t.contrast);
+        el.setAttribute('motion', t.motion);
+      }
+    })();
+  </script>
 
   <!-- Vite Application Bootstrap -->
   <script type="module" src="/src/main.ts"></script>

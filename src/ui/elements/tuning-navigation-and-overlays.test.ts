@@ -45,6 +45,24 @@ if (typeof HTMLElement !== 'undefined') {
         currentTime: 0
       } as unknown as Animation;
     };
+  } else {
+    // happy-dom 21 eagerly creates `finished` on Animation and rejects it on cancel(),
+    // producing spurious unhandled rejections for animations whose `finished` is never awaited
+    // (e.g., M3eSkeletonElement stopping motion in disconnectedCallback).
+    const nativeAnimate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = function (...args) {
+      const animation = nativeAnimate.apply(this, args);
+      animation?.finished?.catch(() => {});
+      return animation;
+    };
+  }
+}
+if (typeof document !== 'undefined' && typeof Document !== 'undefined' && !(document instanceof Document)) {
+  // happy-dom 21 makes window.Document a subclass separate from the base Document that
+  // HTMLDocument extends, so `document instanceof Document` evaluates to false.
+  const baseDocument = Object.getPrototypeOf(Document);
+  if (typeof baseDocument === 'function' && (document as unknown) instanceof baseDocument) {
+    (globalThis as unknown as { Document: typeof Document }).Document = baseDocument;
   }
 }
 if (typeof document !== 'undefined' && !('timeline' in document)) {
